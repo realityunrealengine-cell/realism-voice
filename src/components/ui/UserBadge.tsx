@@ -17,10 +17,21 @@ const TESTER = {
   tagClass: 'from-slate-200 to-slate-400 text-slate-800',
 };
 
-// Галочка и тег рядом с ником: Owner — золотые, Tester — серебряные. Значение badge задаётся только на сервере.
+const LEGEND = {
+  title: 'Легенда Realism Voice',
+  label: 'Легенда',
+  check: 'fill-slate-300 text-slate-800',
+  tag: 'LEGEND',
+  tagClass: 'from-red-500 to-rose-700 text-white',
+};
+
+export const BADGE_STYLES = { owner: OWNER, tester: TESTER, legend: LEGEND } as const;
+
+// Галочка и тег рядом с ником: Owner — золотые, Tester — серебряные, Legend — серебряная галочка
+// и красный тег. Значение badge задаётся только на сервере.
 export function UserBadge({ userId, tag = true }: { userId: string | null | undefined; tag?: boolean }) {
   const badge = useProfiles((s) => (userId ? s.byId[userId]?.badge : undefined));
-  const style = badge === 'owner' ? OWNER : badge === 'tester' ? TESTER : null;
+  const style = badge ? BADGE_STYLES[badge] ?? null : null;
   if (!style) return null;
   return (
     <span className="inline-flex shrink-0 items-center gap-1 self-center align-middle" title={style.title}>

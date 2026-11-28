@@ -25,6 +25,10 @@ where id = 'UUID_ДРУГА'::uuid
 returning id, username, display_name, badge;
 
 
+-- Значок Legend (версия 1.4.2 и новее): то же самое, но set badge = 'legend'.
+-- Отзыв: and badge = 'legend' вместо 'tester'.
+
+
 -- ШАГ 3. Проверить: все значки в системе. Owner должен быть один.
 select id, username, display_name, badge
 from public.profiles

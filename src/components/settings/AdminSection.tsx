@@ -12,6 +12,7 @@ import { activityOf, displayStatus, usePresence, type VoiceMember } from '@/stor
 import { useUi } from '@/stores/ui';
 import { ServerIcon, StatusDot } from '@/components/ui/Avatar';
 import { Spinner } from '@/components/ui/primitives';
+import { BADGE_STYLES } from '@/components/ui/UserBadge';
 
 type Tab = 'live' | 'users' | 'servers';
 const REFRESH_MS = 60_000;
@@ -75,9 +76,9 @@ function UserAvatar({ user, size = 32 }: { user: Pick<AdminUser, 'id' | 'avatar_
 }
 
 function BadgeTag({ badge }: { badge: AdminUser['badge'] }) {
-  if (badge === 'owner') return <span className="rounded bg-gradient-to-r from-amber-300 to-yellow-500 px-1.5 text-[10px] font-bold leading-4 text-amber-950">Owner</span>;
-  if (badge === 'tester') return <span className="rounded bg-gradient-to-r from-slate-200 to-slate-400 px-1.5 text-[10px] font-bold leading-4 text-slate-800">TESTER</span>;
-  return null;
+  const style = badge ? BADGE_STYLES[badge] : null;
+  if (!style) return null;
+  return <span className={`rounded bg-gradient-to-r px-1.5 text-[10px] font-bold leading-4 ${style.tagClass}`}>{style.tag}</span>;
 }
 
 function StatTile({ icon, label, value, hint, tone }: { icon: ReactNode; label: string; value: number | string; hint?: string; tone: string }) {

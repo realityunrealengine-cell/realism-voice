@@ -1668,7 +1668,8 @@ where b.id = 'profile-banners';
 alter table public.profiles
   drop constraint if exists profiles_badge_check;
 alter table public.profiles
-  add constraint profiles_badge_check check (badge is null or badge in ('owner', 'tester'));
+  -- 'legend' добавлен в 1.4.2 (миграция 0013); здесь тоже, чтобы повторный запуск этого скрипта не сломал значок
+  add constraint profiles_badge_check check (badge is null or badge in ('owner', 'tester', 'legend'));
 
 -- Второго владельца база не примет. Если их уже два, скрипт остановится с ошибкой и ничего не изменит.
 create unique index if not exists profiles_single_owner
@@ -2579,3 +2580,21 @@ create policy rv_realtime_select on realtime.messages
     realtime.messages.extension in ('broadcast', 'presence')
     and public.realtime_topic_readable((select realtime.topic()))
   );
+
+
+-- >>> 20261129000002_legend_badge.sql
+-- =====================================================================
+-- Realism Voice — 0013: значок Legend (версия 1.4.2)
+--   badge: owner — владелец, tester — тестировщик, legend — легенда (серебряная галочка,
+--   надпись LEGEND на красном фоне), null — нет значка.
+--   Как и Tester, значок только визуальный: на права и RLS не влияет, выдаётся через
+--   SQL Editor (см. supabase/admin/tester-badge.sql), клиент изменить его не может (см. 0008).
+-- Миграция меняет только допустимые значения колонки, данные не трогает. Повторный запуск безопасен.
+-- =====================================================================
+
+alter table public.profiles
+  drop constraint if exists profiles_badge_check;
+alter table public.profiles
+  add constraint profiles_badge_check check (badge is null or badge in ('owner', 'tester', 'legend'));
+
+notify pgrst, 'reload schema';

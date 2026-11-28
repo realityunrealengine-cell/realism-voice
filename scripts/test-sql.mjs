@@ -525,6 +525,12 @@ eq('owner cannot write foreign voice topic', (await as(A, `select public.realtim
 eq('outsider cannot read foreign voice topic', (await as(C, `select public.realtime_topic_readable('voice:${dSrv}') v`)).rows[0].v, false);
 eq('dm topic still limited to participants', (await as(C, `select public.realtime_topic_readable('dm:${dm}') v`)).rows[0].v, false);
 eq('readable keeps member access', (await as(D, `select public.realtime_topic_readable('voice:${dSrv}') v`)).rows[0].v, true);
+// ---------- 0013: значок Legend ----------
+await expectErr('user cannot give himself legend', () => as(C, `update public.profiles set badge = 'legend' where id = $1`, [C]));
+eq('admin SQL grants legend', (await db.query(`update public.profiles set badge = 'legend' where id = $1 and badge is null returning badge`, [C])).rows, [{ badge: 'legend' }]);
+await expectErr('unknown badge rejected', () => db.query(`update public.profiles set badge = 'god' where id = $1`, [C]));
+eq('owner kept alongside legend', (await db.query(`select count(*)::int n from public.profiles where badge = 'owner'`)).rows[0].n, 1);
+eq('legend gives no admin rights', (await as(C, 'select public.is_platform_owner() v')).rows[0].v, false);
 eq('owner still cannot read foreign server rows', (await as(A, 'select count(*)::int n from public.servers where id = $1', [dSrv])).rows[0].n, 0);
 
 console.log(failures ? `\n${failures} FAILURES` : '\nALL CHECKS PASSED');

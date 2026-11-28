@@ -9,7 +9,7 @@ export interface AdminUser {
   username: string;
   display_name: string;
   avatar_path: string | null;
-  badge: 'owner' | 'tester' | null;
+  badge: 'owner' | 'tester' | 'legend' | null;
   created_at: string;
   last_seen_at: string | null;
   servers: number;
