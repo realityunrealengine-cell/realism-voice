@@ -2,7 +2,6 @@ import {
   app,
   BrowserWindow,
   desktopCapturer,
-  globalShortcut,
   ipcMain,
   IpcMainEvent,
   IpcMainInvokeEvent,
@@ -23,6 +22,7 @@ import { globalPttAvailable, initPtt, setPttBinding, stopHook } from './ptt';
 import { checkForUpdates, getUpdateState, initUpdater, installUpdate, setInCall, startDownload } from './updater';
 import { setupTransfers } from './transfers';
 import { setupNetDiagnostics } from './netDiagnostics';
+import { getActivity, startActivityWatch, stopActivityWatch } from './gameActivity';
 
 // Тестовая сборка обновлений ставится рядом с рабочей и не должна перехватывать её ссылки realismvoice://
 const IS_UPDATE_TEST_BUILD = app.getName() === 'Realism Voice Update Test';
@@ -278,21 +278,9 @@ function createTray() {
   tray.on('click', () => showWindow());
 }
 
-// ---------- Горячие клавиши ----------
-function registerHotkeys(settings: AppSettings) {
-  globalShortcut.unregisterAll();
-  const bind = (accel: string, action: 'toggleMute' | 'toggleDeafen') => {
-    if (!accel) return;
-    try {
-      globalShortcut.register(accel, () => mainWindow?.webContents.send('hotkey', action));
-    } catch {
-      /* недопустимое сочетание */
-    }
-  };
-  bind(settings.hotkeys.toggleMute, 'toggleMute');
-  bind(settings.hotkeys.toggleDeafen, 'toggleDeafen');
-}
-
+// ---------- Push-to-Talk ----------
+// Глобальных сочетаний «выключить микрофон / звук» больше нет (1.4.1): в играх они срабатывали сами.
+// Перехват клавиш остаётся только для Push-to-Talk и только пока идёт голосовое подключение в режиме PTT.
 function applyPtt() {
   setPttBinding(pttActive ? loadSettings().ptt : null);
 }
@@ -407,7 +395,6 @@ function setupIpc() {
   ipcMain.handle('settings:set', (e, patch) => {
     if (!assertSender(e)) return loadSettings();
     const next = updateSettings(patch);
-    registerHotkeys(next);
     applyAutostart(next);
     applyPtt();
     return next;
@@ -478,6 +465,8 @@ function setupIpc() {
       typeof id === 'string' && /^(screen|window):[\w:.-]{1,64}$/.test(id) ? { id, withAudio: withAudio === true } : null;
   });
 
+  ipcMain.handle('activity:get', (e) => (assertSender(e) ? getActivity() : null));
+
   ipcMain.handle('ptt:available', (e) => assertSender(e) && globalPttAvailable());
   ipcMain.on('ptt:active', (e, active) => {
     if (!assertSender(e)) return;
@@ -534,10 +523,9 @@ app.whenReady().then(() => {
   setupPowerEvents();
   createTray();
   createWindow();
-  const settings = loadSettings();
-  registerHotkeys(settings);
-  applyAutostart(settings);
+  applyAutostart(loadSettings());
   initPtt((pressed) => mainWindow?.webContents.send('ptt:state', pressed));
+  startActivityWatch((activity) => mainWindow?.webContents.send('activity:changed', activity));
   void initUpdater((state) => mainWindow?.webContents.send('updates:state', state));
 });
 
@@ -550,8 +538,8 @@ app.on('before-quit', () => {
 });
 
 app.on('will-quit', () => {
-  globalShortcut.unregisterAll();
   stopHook();
+  stopActivityWatch();
 });
 
 app.on('window-all-closed', () => {

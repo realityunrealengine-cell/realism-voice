@@ -2,7 +2,7 @@
 // Наружу отдаётся только узкий типизированный API — без прямого доступа к ipcRenderer.
 import { contextBridge, ipcRenderer, IpcRendererEvent, webUtils } from 'electron';
 import type {
-  AppSettings, DeepLink, DownloadProgress, NetReport, PickedItem, PowerEvent, RvBridge, ScreenSource, TransferProgress, UpdateState,
+  AppSettings, DeepLink, DownloadProgress, GameActivity, NetReport, PickedItem, PowerEvent, RvBridge, ScreenSource, TransferProgress, UpdateState,
 } from './shared';
 
 function subscribe<T>(channel: string, cb: (payload: T) => void): () => void {
@@ -31,7 +31,6 @@ const bridge: RvBridge = {
     setBadge: (count) => ipcRenderer.send('app:badge', count),
     consumeDeepLink: () => ipcRenderer.invoke('deeplink:consume') as Promise<DeepLink | null>,
     onDeepLink: (cb) => subscribe<DeepLink>('deeplink', cb),
-    onHotkey: (cb) => subscribe<'toggleMute' | 'toggleDeafen'>('hotkey', cb),
     onPower: (cb) => subscribe<PowerEvent>('power', cb),
     diagnoseNetwork: (serverUrl, apiKey) => ipcRenderer.invoke('net:diagnose', serverUrl, apiKey) as Promise<NetReport>,
     quit: () => ipcRenderer.send('app:quit'),
@@ -39,6 +38,10 @@ const bridge: RvBridge = {
   screen: {
     getSources: () => ipcRenderer.invoke('screen:sources') as Promise<ScreenSource[]>,
     select: (id, withAudio) => ipcRenderer.invoke('screen:select', id, withAudio) as Promise<void>,
+  },
+  activity: {
+    get: () => ipcRenderer.invoke('activity:get') as Promise<GameActivity | null>,
+    onChange: (cb) => subscribe<GameActivity | null>('activity:changed', cb),
   },
   ptt: {
     isGlobalAvailable: () => ipcRenderer.invoke('ptt:available') as Promise<boolean>,

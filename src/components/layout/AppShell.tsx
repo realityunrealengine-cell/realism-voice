@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import type { GameActivity } from '../../../electron/shared';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useUi } from '@/stores/ui';
 import { useServers } from '@/stores/servers';
@@ -20,14 +21,9 @@ import { IncomingCall } from '@/components/voice/IncomingCall';
 import { EmptyState } from '@/components/ui/primitives';
 import { Hash } from 'lucide-react';
 
-function useGlobalHotkeys() {
+// Push-to-Talk. Глобальных сочетаний «микрофон / звук» больше нет (1.4.1): в играх они срабатывали сами
+function usePushToTalk() {
   useEffect(() => {
-    const offHotkey = window.rv?.app.onHotkey((action) => {
-      const v = useVoice.getState();
-      if (v.status !== 'connected') return;
-      if (action === 'toggleMute') v.toggleMute();
-      else v.toggleDeafen();
-    });
     const offPtt = window.rv?.ptt.onState((pressed) => useVoice.getState().setPtt(pressed));
 
     // PTT в активном окне (работает и без глобального перехвата)
@@ -54,7 +50,6 @@ function useGlobalHotkeys() {
     window.addEventListener('mouseup', mup);
     window.addEventListener('blur', blur);
     return () => {
-      offHotkey?.();
       offPtt?.();
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
@@ -63,6 +58,20 @@ function useGlobalHotkeys() {
       window.removeEventListener('blur', blur);
     };
   }, []);
+}
+
+// «Играет в …»: main-процесс находит запущенную игру, presence показывает её остальным
+function useGameActivity() {
+  const share = useSettings((s) => s.prefs.shareActivity);
+  const [activity, setActivity] = useState<GameActivity | null>(null);
+  useEffect(() => {
+    if (!window.rv?.activity) return;
+    void window.rv.activity.get().then(setActivity);
+    return window.rv.activity.onChange(setActivity);
+  }, []);
+  useEffect(() => {
+    usePresence.getState().setActivity(activity, share);
+  }, [activity, share]);
 }
 
 function useBadge() {
@@ -83,7 +92,8 @@ export function AppShell() {
   const servers = useServers((s) => s.servers);
   const voiceTarget = useVoice((s) => s.target);
   const loaded = useServers((s) => s.loaded);
-  useGlobalHotkeys();
+  usePushToTalk();
+  useGameActivity();
   useBadge();
 
   // Сервер удалён/мы вышли — возвращаемся домой

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Camera, Check, Copy, Hash, Lock, MessageSquare, UserPlus, Users, Volume2 } from 'lucide-react';
+import { Camera, Check, Copy, Crown, Hash, Lock, MessageSquare, UserPlus, Users, Volume2 } from 'lucide-react';
+import { isPlatformOwner } from '@/lib/admin';
 import { useUi, toast, type Modal } from '@/stores/ui';
 import { useServers } from '@/stores/servers';
 import { useAuth } from '@/stores/auth';
@@ -19,6 +20,7 @@ import { useInvitePreview } from '@/components/chat/InviteEmbed';
 import { ScreenPicker } from '@/components/voice/ScreenPicker';
 import { BannerEditor } from '@/components/settings/BannerEditor';
 import { ProfileBanner } from '@/components/ui/ProfileBanner';
+import { ActivityCard } from '@/components/ui/Activity';
 import { ServerSettingsModal } from './ServerSettingsModal';
 import { ChannelSettingsModal } from './ChannelSettingsModal';
 import { openDmWith, memberMenu } from './memberMenu';
@@ -478,6 +480,7 @@ function ProfileModal({ userId, serverId, onClose }: { userId: string; serverId?
           <div className="text-sm text-slate-400">@{p.username}</div>
           {p.custom_status && <div className="mt-2 text-sm text-slate-300">{p.custom_status}</div>}
           <div className="mt-1 text-xs text-slate-500">{status ? STATUS_LABEL[status] : 'Не в сети'}</div>
+          <ActivityCard userId={userId} />
           {p.bio && (
             <>
               <div className="my-3 h-px bg-white/10" />
@@ -502,6 +505,17 @@ function ProfileModal({ userId, serverId, onClose }: { userId: string; serverId?
             </div>
           )}
         </div>
+        {userId === me && isPlatformOwner(p) && (
+          <button
+            className="btn-ghost mt-3 w-full border border-amber-300/20 text-amber-200"
+            onClick={() => {
+              onClose();
+              useUi.getState().openSettings('admin');
+            }}
+          >
+            <Crown className="h-4 w-4" /> Админ-панель
+          </button>
+        )}
         {userId !== me && (
           <button className="mt-3 w-full text-center text-xs text-slate-500 hover:text-slate-300" onClick={(e) => memberMenu(e, serverId ?? null, userId)}>
             Другие действия…

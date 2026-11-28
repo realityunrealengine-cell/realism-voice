@@ -2,7 +2,8 @@ import { useEffect, useMemo } from 'react';
 import { Crown, Shield, ShieldCheck } from 'lucide-react';
 import { useServers } from '@/stores/servers';
 import { useProfiles } from '@/stores/profiles';
-import { usePresence, visibleOnline } from '@/stores/presence';
+import { useActivity, usePresence, visibleOnline } from '@/stores/presence';
+import { ActivityLine } from '@/components/ui/Activity';
 import { useUi } from '@/stores/ui';
 import { Avatar } from '@/components/ui/Avatar';
 import { UserBadge } from '@/components/ui/UserBadge';
@@ -18,6 +19,7 @@ export const ROLE_ICON: Record<ServerRole, JSX.Element | null> = {
 
 function MemberRow({ m, offline }: { m: Member; offline: boolean }) {
   const p = useProfiles((s) => s.byId[m.user_id]);
+  const playing = !!useActivity(m.user_id);
   return (
     <button
       onClick={() => useUi.getState().openModal({ type: 'profile', userId: m.user_id, serverId: m.server_id })}
@@ -34,7 +36,11 @@ function MemberRow({ m, offline }: { m: Member; offline: boolean }) {
           <UserBadge userId={m.user_id} />
           {ROLE_ICON[m.role]}
         </div>
-        {p?.custom_status && <div className="truncate text-xs text-slate-500">{p.custom_status}</div>}
+        {playing ? (
+          <ActivityLine userId={m.user_id} />
+        ) : (
+          p?.custom_status && <div className="truncate text-xs text-slate-500">{p.custom_status}</div>
+        )}
       </div>
     </button>
   );

@@ -6,11 +6,15 @@ export interface AppSettings {
   minimizeToTray: boolean;
   closeToTray: boolean;
   hardwareAcceleration: boolean;
-  hotkeys: {
-    toggleMute: string;
-    toggleDeafen: string;
-  };
   ptt: PttBinding | null;
+}
+
+/** Запущенная игра, найденная по списку известных процессов */
+export interface GameActivity {
+  /** Название для показа: «Counter-Strike 2» */
+  name: string;
+  /** Когда игра замечена запущенной (мс) */
+  since: number;
 }
 
 export interface PttBinding {
@@ -186,7 +190,6 @@ export interface RvBridge {
     setBadge(count: number): void;
     consumeDeepLink(): Promise<DeepLink | null>;
     onDeepLink(cb: (link: DeepLink) => void): () => void;
-    onHotkey(cb: (action: 'toggleMute' | 'toggleDeafen') => void): () => void;
     /** Сон/пробуждение Windows и блокировка экрана */
     onPower(cb: (event: PowerEvent) => void): () => void;
     /** Пошаговая проверка пути до сервера (интернет, DNS, TLS, прокси, WebSocket, часы) */
@@ -197,6 +200,11 @@ export interface RvBridge {
   screen: {
     getSources(): Promise<ScreenSource[]>;
     select(id: string | null, withAudio: boolean): Promise<void>;
+  };
+  activity: {
+    /** Текущая игра или null; определение работает только в установленном приложении для Windows */
+    get(): Promise<GameActivity | null>;
+    onChange(cb: (activity: GameActivity | null) => void): () => void;
   };
   ptt: {
     isGlobalAvailable(): Promise<boolean>;

@@ -504,5 +504,28 @@ await expectErr('anon cannot list sessions', () => as(null, 'select * from publi
 await expectErr('anon cannot revoke sessions', () => as(null, `select public.revoke_session('00000000-0000-4000-8000-0000000000e1')`));
 eq('badge trigger has fixed search_path', (await db.query(`select proconfig from pg_proc where proname='profiles_protect_badge'`)).rows[0].proconfig, ['search_path=""']);
 
+// ---------- 0012: админ-панель владельца ----------
+console.log('\nadmin panel (0012)');
+await db.exec(`update public.profiles set badge = null where badge = 'owner'`);
+await db.exec(`update public.profiles set badge = 'owner' where id = '${A}'`);
+const dSrv = (await as(D, `select public.create_server('D private server') as id`)).rows[0].id;
+eq('owner is platform owner', (await as(A, 'select public.is_platform_owner() v')).rows[0].v, true);
+eq('regular user is not platform owner', (await as(C, 'select public.is_platform_owner() v')).rows[0].v, false);
+await expectErr('regular user cannot read admin overview', () => as(C, 'select public.admin_overview()'));
+await expectErr('anon cannot read admin overview', () => as(null, 'select public.admin_overview()'));
+await expectErr('regular user cannot make himself owner', () => as(C, `update public.profiles set badge = 'owner' where id = $1`, [C]));
+const ov = (await as(A, 'select public.admin_overview() v')).rows[0].v;
+eq('overview counts all users', ov.stats.users, (await db.query('select count(*)::int n from public.profiles')).rows[0].n);
+eq('overview lists all servers', ov.servers.length, (await db.query('select count(*)::int n from public.servers')).rows[0].n);
+const ovD = ov.servers.find((s) => s.id === dSrv);
+eq('overview includes server owner is not member of', !!ovD && ovD.members.includes(D) && !ovD.members.includes(A), true);
+eq('overview lists voice channels', ovD.voice_channels.length, 1);
+eq('owner can read foreign voice topic', (await as(A, `select public.realtime_topic_readable('voice:${dSrv}') v`)).rows[0].v, true);
+eq('owner cannot write foreign voice topic', (await as(A, `select public.realtime_topic_allowed('voice:${dSrv}') v`)).rows[0].v, false);
+eq('outsider cannot read foreign voice topic', (await as(C, `select public.realtime_topic_readable('voice:${dSrv}') v`)).rows[0].v, false);
+eq('dm topic still limited to participants', (await as(C, `select public.realtime_topic_readable('dm:${dm}') v`)).rows[0].v, false);
+eq('readable keeps member access', (await as(D, `select public.realtime_topic_readable('voice:${dSrv}') v`)).rows[0].v, true);
+eq('owner still cannot read foreign server rows', (await as(A, 'select count(*)::int n from public.servers where id = $1', [dSrv])).rows[0].n, 0);
+
 console.log(failures ? `\n${failures} FAILURES` : '\nALL CHECKS PASSED');
 process.exit(failures ? 1 : 0);

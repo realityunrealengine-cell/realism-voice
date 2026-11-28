@@ -20,7 +20,7 @@ const PERSIST = {
   key: 'rv-update-persist-test',
   secure: 'значение сессии',
   prefs: JSON.stringify({ microphone: 'тест', volume: 73 }),
-  settings: { closeToTray: false, hotkeys: { toggleMute: 'Ctrl+Alt+K' }, ptt: { code: 'KeyV', label: 'V' } },
+  settings: { closeToTray: false, ptt: { code: 'KeyV', label: 'V' } },
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -344,7 +344,7 @@ async function bootStage(electron, installDir, mode) {
     const version = JSON.parse(fs.readFileSync(path.join(installDir, 'resources', 'app.asar', 'package.json'))).version;
     ok((await exec(`window.rv.storage.getItem(${JSON.stringify(PERSIST.key)})`)) === PERSIST.secure, `версия ${version}: зашифрованная сессия расшифрована (DPAPI)`);
     const settings = await exec('window.rv.app.getSettings()');
-    ok(settings.hotkeys.toggleMute === PERSIST.settings.hotkeys.toggleMute && settings.ptt?.code === PERSIST.settings.ptt.code && settings.closeToTray === PERSIST.settings.closeToTray, `версия ${version}: настройки и горячие клавиши сохранились`);
+    ok(settings.ptt?.code === PERSIST.settings.ptt.code && settings.closeToTray === PERSIST.settings.closeToTray, `версия ${version}: настройки и клавиша PTT сохранились`);
     ok((await exec(`localStorage.getItem(${JSON.stringify(PERSIST.key)})`)) === PERSIST.prefs, `версия ${version}: предпочтения (микрофон, громкость) сохранились`, await exec('location.origin'));
     return;
   }

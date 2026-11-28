@@ -7,14 +7,23 @@ import { supabase } from '@/lib/supabase';
 import type { PresenceStatus } from '@/lib/types';
 import { SupervisedChannel, type RtClient } from '@/lib/presenceChannel';
 import { reduceVoicePresence, type VoiceMember, type VoicePresenceMeta } from '@/lib/voiceRoster';
-import { reduceOnline, type OnlineStatus } from '@/lib/onlineStatus';
+import { reduceActivities, reduceOnline, type Activity, type OnlineStatus } from '@/lib/onlineStatus';
 
 export type { VoiceMember } from '@/lib/voiceRoster';
+export type { Activity } from '@/lib/onlineStatus';
 
 export type VoiceSelfState = Omit<VoiceMember, 'user_id' | 'joined_at'>;
 
 interface PresenceState {
   online: Record<string, OnlineStatus>;
+  /** Во что играют пользователи в сети */
+  activities: Record<string, Activity>;
+  /** Своя игра так, как её видят остальные (null, если показ игры выключен) */
+  selfActivity: Activity | null;
+  /** Своя игра и разрешение показывать её остальным */
+  setActivity: (activity: Activity | null, share: boolean) => void;
+  /** Сервера, голосовые каналы которых смотрит админ-панель владельца */
+  watchVoiceAdmin: (serverIds: string[]) => void;
   /** Свой статус так, как его видят остальные (выбранный, «Неактивен» при отсутствии, «Невидимый»), или null до входа */
   self: PresenceStatus | null;
   /** Свой id (для показа своего статуса) */
@@ -46,6 +55,9 @@ let myStatus: PresenceStatus = 'online';
 let away = false;
 let asleep = false;
 let wantedVoice: string[] = [];
+let adminVoice: string[] = [];
+let myActivity: Activity | null = null;
+let shareActivity = true;
 const voiceChannels = new Map<string, SupervisedChannel>();
 let trackedVoice: { serverId: string; state: VoiceSelfState; joinedAt: number } | null = null;
 let watchdog: ReturnType<typeof setInterval> | null = null;
@@ -59,7 +71,14 @@ export const usePresence = create<PresenceState>((set, get) => {
   const published = (): PresenceStatus => (myStatus === 'online' && away ? 'idle' : myStatus);
 
   const globalPayload = () =>
-    myId && !asleep && published() !== 'invisible' ? { user_id: myId, status: published(), at: Date.now() } : null;
+    myId && !asleep && published() !== 'invisible'
+      ? {
+          user_id: myId,
+          status: published(),
+          at: Date.now(),
+          ...(myActivity && shareActivity ? { activity: { name: myActivity.name, since: myActivity.since } } : {}),
+        }
+      : null;
 
   const pushSelf = () => {
     set({ self: myId ? published() : null });
@@ -88,7 +107,7 @@ export const usePresence = create<PresenceState>((set, get) => {
 
   const applyVoiceWatch = () => {
     if (!myId) return;
-    const wanted = new Set(wantedVoice.filter(Boolean));
+    const wanted = new Set([...wantedVoice, ...adminVoice].filter(Boolean));
     if (trackedVoice) wanted.add(trackedVoice.serverId);
     for (const [id, ch] of voiceChannels) {
       if (!wanted.has(id)) {
@@ -103,10 +122,28 @@ export const usePresence = create<PresenceState>((set, get) => {
 
   return {
     online: {},
+    activities: {},
+    selfActivity: null,
     self: null,
     me: null,
     voice: {},
     connected: false,
+
+    setActivity: (activity, share) => {
+      const same =
+        (activity?.name ?? null) === (myActivity?.name ?? null) && (activity?.since ?? 0) === (myActivity?.since ?? 0) && share === shareActivity;
+      if (same) return;
+      myActivity = activity;
+      shareActivity = share;
+      // Себе показываем ровно то, что видят остальные: при выключенном показе — ничего
+      set({ selfActivity: share ? activity : null });
+      globalCh?.setPayload(globalPayload());
+    },
+
+    watchVoiceAdmin: (serverIds) => {
+      adminVoice = serverIds;
+      applyVoiceWatch();
+    },
 
     start: (userId, status) => {
       if (myId && myId !== userId) void get().stop();
@@ -120,7 +157,7 @@ export const usePresence = create<PresenceState>((set, get) => {
           key: userId,
           session: SESSION,
           log,
-          onSync: (state) => set({ online: reduceOnline(state) }),
+          onSync: (state) => set({ online: reduceOnline(state), activities: reduceActivities(state) }),
           onJoinedChange: (joined) => set({ connected: joined }),
         });
         globalCh.setPayload(globalPayload());
@@ -158,7 +195,8 @@ export const usePresence = create<PresenceState>((set, get) => {
       myId = null;
       away = false;
       asleep = false;
-      set({ online: {}, self: null, me: null, voice: {}, connected: false });
+      adminVoice = [];
+      set({ online: {}, activities: {}, self: null, me: null, voice: {}, connected: false });
       await Promise.all(all.map((c) => c.stop()));
     },
 
@@ -204,6 +242,17 @@ export function effectiveStatus(online: PresenceState['online'], userId: string)
 export function displayStatus(s: Pick<PresenceState, 'online' | 'self' | 'me'>, userId: string): PresenceStatus | 'offline' {
   if (s.me && userId === s.me && s.self) return s.self;
   return s.online[userId] ?? 'offline';
+}
+
+/** Во что играет пользователь. Своя игра — с этого устройства, без ожидания эха сервера */
+export function activityOf(s: Pick<PresenceState, 'activities' | 'selfActivity' | 'me'>, userId: string): Activity | null {
+  if (s.me && userId === s.me) return s.selfActivity;
+  return s.activities[userId] ?? null;
+}
+
+/** Хук: игра пользователя (обновляется, когда игра запускается или закрывается) */
+export function useActivity(userId: string | null | undefined): Activity | null {
+  return usePresence((s) => (userId ? activityOf(s, userId) : null));
 }
 
 /** Виден ли пользователь «в сети» остальным (свой статус — по выбранному, без ожидания эха сервера) */

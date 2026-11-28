@@ -66,6 +66,8 @@ export class SupervisedChannel {
   private joined = false;
   private stopped = false;
   private payload: Record<string, unknown> | null = null;
+  /** На этом канале отправлено присутствие (track), которое ещё не снято */
+  private tracked = false;
   private attempt = 0;
   private retryTimer: unknown = null;
   private lastJoinAttempt = 0;
@@ -120,6 +122,7 @@ export class SupervisedChannel {
       this.o.log?.(`${this.o.topic}: own presence missing, re-tracking`);
       void this.push();
     } else if (!this.payload && mine.length > 0) {
+      this.tracked = true; // сервер ещё держит нашу запись — снять её
       void this.push();
     }
   }
@@ -131,7 +134,7 @@ export class SupervisedChannel {
     this.ch = null;
     this.setJoined(false);
     if (ch) {
-      if (this.payload) await ch.untrack().catch(() => undefined);
+      if (this.tracked) await ch.untrack().catch(() => undefined);
       await this.o.client.removeChannel(ch).catch(() => undefined);
     }
   }
@@ -156,6 +159,7 @@ export class SupervisedChannel {
 
   private open() {
     const gen = ++this.generation;
+    this.tracked = false;
     this.lastJoinAttempt = this.t.now();
     const ch = this.o.client.channel(this.o.topic, { config: { private: true, presence: { key: this.o.key } } });
     this.ch = ch;
@@ -198,7 +202,12 @@ export class SupervisedChannel {
   private async push(): Promise<void> {
     const ch = this.ch;
     if (!ch || !this.joined) return;
+    // Нечего снимать: канал только смотрит (например, админ-панель владельца — права на запись
+    // в чужой голосовой канал у неё нет, и лишний untrack закончился бы ошибкой и пересозданием канала)
+    if (!this.payload && !this.tracked) return;
+    const tracking = !!this.payload;
     const res = this.payload ? await ch.track(this.payload).catch(() => 'error') : await ch.untrack().catch(() => 'error');
+    if (res === 'ok' && ch === this.ch) this.tracked = tracking;
     if (res !== 'ok' && ch === this.ch && !this.stopped) {
       this.o.log?.(`${this.o.topic}: ${this.payload ? 'track' : 'untrack'} -> ${String(res)}`);
       this.scheduleRecreate();

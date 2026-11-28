@@ -9,14 +9,12 @@ const DEFAULTS: AppSettings = {
   minimizeToTray: false,
   closeToTray: true,
   hardwareAcceleration: true,
-  hotkeys: {
-    toggleMute: 'Ctrl+Shift+M',
-    toggleDeafen: 'Ctrl+Shift+D',
-  },
   ptt: null,
 };
 
-const ACCELERATOR_RE = /^((Ctrl|Control|Alt|Shift|Super|CommandOrControl|CmdOrCtrl)\+){0,3}[A-Za-z0-9]$|^((Ctrl|Control|Alt|Shift|Super|CommandOrControl|CmdOrCtrl)\+){0,3}(F[1-9]|F1[0-9]|F2[0-4]|Space|Tab|Backspace|Delete|Insert|Home|End|PageUp|PageDown|Up|Down|Left|Right|num[0-9])$|^$/;
+// 1.4.1: глобальные сочетания «микрофон / звук» (Ctrl+Shift+M / Ctrl+Shift+D) убраны совсем —
+// в играх они срабатывали сами (в CS2 Ctrl+Shift+D — присесть + шаг + вправо) и отключали звук.
+// Старое поле hotkeys в settings.json просто игнорируется и при следующем сохранении исчезает.
 const PTT_CODE_RE = /^(Key[A-Z]|Digit[0-9]|F([1-9]|1[0-9]|2[0-4])|Numpad[0-9]|Mouse[345]|ControlLeft|ControlRight|ShiftLeft|ShiftRight|AltLeft|AltRight|Space|Backquote|CapsLock|Tab|Minus|Equal|BracketLeft|BracketRight|Backslash|Semicolon|Quote|Comma|Period|Slash|Insert|Delete|Home|End|PageUp|PageDown)$/;
 
 function file(): string {
@@ -29,9 +27,9 @@ export function loadSettings(): AppSettings {
   if (cache) return cache;
   try {
     const raw = JSON.parse(fs.readFileSync(file(), 'utf8'));
-    cache = sanitize({ ...DEFAULTS, ...raw, hotkeys: { ...DEFAULTS.hotkeys, ...(raw?.hotkeys ?? {}) } });
+    cache = sanitize({ ...DEFAULTS, ...raw });
   } catch {
-    cache = { ...DEFAULTS, hotkeys: { ...DEFAULTS.hotkeys } };
+    cache = { ...DEFAULTS };
   }
   return cache;
 }
@@ -45,17 +43,12 @@ function sanitizePtt(v: unknown): PttBinding | null {
 
 function sanitize(s: AppSettings): AppSettings {
   const bool = (v: unknown, d: boolean) => (typeof v === 'boolean' ? v : d);
-  const accel = (v: unknown, d: string) => (typeof v === 'string' && ACCELERATOR_RE.test(v) ? v : d);
   return {
     autostart: bool(s.autostart, DEFAULTS.autostart),
     startMinimized: bool(s.startMinimized, DEFAULTS.startMinimized),
     minimizeToTray: bool(s.minimizeToTray, DEFAULTS.minimizeToTray),
     closeToTray: bool(s.closeToTray, DEFAULTS.closeToTray),
     hardwareAcceleration: bool(s.hardwareAcceleration, DEFAULTS.hardwareAcceleration),
-    hotkeys: {
-      toggleMute: accel(s.hotkeys?.toggleMute, DEFAULTS.hotkeys.toggleMute),
-      toggleDeafen: accel(s.hotkeys?.toggleDeafen, DEFAULTS.hotkeys.toggleDeafen),
-    },
     ptt: sanitizePtt(s.ptt),
   };
 }
@@ -67,7 +60,6 @@ export function updateSettings(patch: unknown): AppSettings {
   const next = sanitize({
     ...current,
     ...p,
-    hotkeys: { ...current.hotkeys, ...(p.hotkeys ?? {}) },
     ptt: 'ptt' in p ? (p.ptt ?? null) : current.ptt,
   });
   cache = next;

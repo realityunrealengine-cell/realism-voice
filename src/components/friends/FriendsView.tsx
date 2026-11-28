@@ -3,7 +3,8 @@ import { Check, MessageSquare, MoreVertical, Search, ShieldOff, UserPlus, Users,
 import { useAuth } from '@/stores/auth';
 import { otherUser, useSocial } from '@/stores/social';
 import { useProfile } from '@/stores/profiles';
-import { displayStatus, usePresence } from '@/stores/presence';
+import { displayStatus, useActivity, usePresence } from '@/stores/presence';
+import { ActivityLine } from '@/components/ui/Activity';
 import { toast, useUi, type View } from '@/stores/ui';
 import { Avatar } from '@/components/ui/Avatar';
 import { UserBadge } from '@/components/ui/UserBadge';
@@ -19,6 +20,7 @@ function PersonRow({ userId, subtitle, actions }: { userId: string; subtitle?: s
     const st = displayStatus(s, userId);
     return st === 'offline' ? undefined : st;
   });
+  const playing = !!useActivity(userId);
   return (
     <div
       className="group flex items-center gap-3 rounded-xl border-t border-white/5 px-3 py-2.5 transition hover:bg-white/5"
@@ -34,7 +36,11 @@ function PersonRow({ userId, subtitle, actions }: { userId: string; subtitle?: s
           <UserBadge userId={userId} />
           <span className="hidden truncate text-sm text-slate-500 group-hover:inline">@{p?.username}</span>
         </div>
-        <div className="truncate text-xs text-slate-400">{subtitle ?? (p?.custom_status || (status ? STATUS_LABEL[status] : 'Не в сети'))}</div>
+        {!subtitle && playing ? (
+          <ActivityLine userId={userId} />
+        ) : (
+          <div className="truncate text-xs text-slate-400">{subtitle ?? (p?.custom_status || (status ? STATUS_LABEL[status] : 'Не в сети'))}</div>
+        )}
       </div>
       <div className="flex gap-1.5">{actions}</div>
     </div>

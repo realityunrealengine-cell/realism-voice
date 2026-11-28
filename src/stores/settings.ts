@@ -44,6 +44,8 @@ export interface Prefs {
   p2pRelayOnly: boolean;
   /** Доставка личных сообщений: сначала P2P / только P2P / только сервер */
   messageMode: 'auto' | 'p2p' | 'server';
+  /** Показывать другим, во что я играю («Играет в CS2») */
+  shareActivity: boolean;
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -85,6 +87,7 @@ export const DEFAULT_PREFS: Prefs = {
   // Сообщения по умолчанию — как раньше, через сервер: P2P-сообщения хранятся только на устройствах
   // собеседников, и пользователь включает это сознательно (см. «Сеть и P2P»)
   messageMode: 'server',
+  shareActivity: true,
 };
 
 interface SettingsState {

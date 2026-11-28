@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Bell, Shield } from 'lucide-react';
 import { ACCENTS, useSettings, type AccentTheme } from '@/stores/settings';
-import { toast } from '@/stores/ui';
 import { sounds } from '@/lib/sounds';
 import { Select, Slider, Switch } from '@/components/ui/primitives';
 import { LogoMark } from '@/components/ui/Logo';
@@ -59,55 +58,15 @@ export function NotificationsSection() {
   );
 }
 
-function AcceleratorInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const [capturing, setCapturing] = useState(false);
-  useEffect(() => {
-    if (!capturing) return;
-    const onKey = (e: KeyboardEvent) => {
-      e.preventDefault();
-      // Esc отменяет назначение сочетания и не должен закрывать экран настроек
-      e.stopPropagation();
-      if (e.key === 'Escape') return setCapturing(false);
-      if (e.key === 'Backspace') {
-        setCapturing(false);
-        return onChange('');
-      }
-      if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return;
-      const mods = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift'].filter(Boolean) as string[];
-      let key = e.code.replace(/^Key/, '').replace(/^Digit/, '');
-      if (/^Numpad\d$/.test(e.code)) key = `num${e.code.slice(6)}`;
-      if (key.startsWith('Arrow')) key = key.slice(5);
-      if (mods.length === 0 && !/^F\d+$/.test(key)) return toast.error('Добавьте модификатор', 'Используйте Ctrl, Alt или Shift вместе с клавишей');
-      setCapturing(false);
-      onChange([...mods, key].join('+'));
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, [capturing, onChange]);
-  return (
-    <button
-      onClick={() => setCapturing(true)}
-      className={`w-56 rounded-xl border px-3 py-2 text-left font-mono text-sm ${capturing ? 'border-[color:var(--a2)] bg-white/10 text-white' : 'border-white/10 bg-black/30 text-slate-200'}`}
-    >
-      {capturing ? 'Нажмите сочетание…' : value || 'Не назначено'}
-    </button>
-  );
-}
-
 export function HotkeysSection() {
   const app = useSettings((s) => s.app);
-  if (!app) return <div className="text-sm text-slate-400">Горячие клавиши доступны только в приложении для Windows.</div>;
-  const setHotkey = (k: 'toggleMute' | 'toggleDeafen', v: string) =>
-    void useSettings.getState().setApp({ hotkeys: { ...app.hotkeys, [k]: v } });
+  if (!app) return <div className="text-sm text-slate-400">Клавиши доступны только в приложении для Windows.</div>;
   return (
     <div>
-      <p className="mb-2 text-sm text-slate-400">Глобальные сочетания работают, даже когда Realism Voice свёрнут. Backspace — сбросить сочетание.</p>
-      <Row title="Включить / выключить микрофон">
-        <AcceleratorInput value={app.hotkeys.toggleMute} onChange={(v) => setHotkey('toggleMute', v)} />
-      </Row>
-      <Row title="Включить / выключить звук">
-        <AcceleratorInput value={app.hotkeys.toggleDeafen} onChange={(v) => setHotkey('toggleDeafen', v)} />
-      </Row>
+      <p className="mb-2 text-sm text-slate-400">
+        Глобальных сочетаний для микрофона и звука нет: в играх они срабатывали случайно и отключали звук. Микрофон и звук
+        включаются кнопками на панели внизу слева.
+      </p>
       <div className="border-b border-white/5 py-4">
         <div className="mb-2 text-sm font-medium text-white">Push-to-Talk</div>
         <PttCapture />

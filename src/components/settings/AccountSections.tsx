@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Camera, Image as ImageIcon } from 'lucide-react';
 import { useAuth } from '@/stores/auth';
 import { useSocial } from '@/stores/social';
+import { useSettings } from '@/stores/settings';
 import { toast, useUi } from '@/stores/ui';
 import { supabase } from '@/lib/supabase';
 import { errorMessage } from '@/lib/errors';
@@ -237,7 +238,8 @@ export function ProfileSection() {
 export function PrivacySection() {
   const profile = useAuth((s) => s.profile)!;
   const blocked = useSocial((s) => s.blocked);
-  const update = (patch: Parameters<ReturnType<typeof useAuth.getState>['updateProfile']>[0]) =>
+  const shareActivity = useSettings((s) => s.prefs.shareActivity);
+  const update =(patch: Parameters<ReturnType<typeof useAuth.getState>['updateProfile']>[0]) =>
     void useAuth
       .getState()
       .updateProfile(patch)
@@ -258,6 +260,12 @@ export function PrivacySection() {
       </Row>
       <Row title="Принимать заявки в друзья" desc="Если выключено, заявку смогут отправить только участники общих серверов">
         <Switch checked={profile.allow_friend_requests} onChange={(v) => update({ allow_friend_requests: v })} />
+      </Row>
+      <Row
+        title="Показывать, во что я играю"
+        desc="В профиле и списке участников появится «Играет в …», когда запущена известная игра (CS2, Dota 2, VALORANT и другие)"
+      >
+        <Switch checked={shareActivity} onChange={(v) => useSettings.getState().setPrefs({ shareActivity: v })} />
       </Row>
       <Row title="Заблокированные пользователи" desc={`Сейчас заблокировано: ${blocked.length}`}>
         <button

@@ -10,6 +10,8 @@ import { AboutSection, AppearanceSection, HotkeysSection, NotificationsSection, 
 import { UpdatesSection } from './UpdatesSection';
 import { NetworkSection } from './NetworkSection';
 import { SecuritySection } from './SecuritySection';
+import { AdminSection } from './AdminSection';
+import { isPlatformOwner } from '@/lib/admin';
 
 const SECTIONS: { group: string; items: { id: string; label: string }[] }[] = [
   {
@@ -27,7 +29,7 @@ const SECTIONS: { group: string; items: { id: string; label: string }[] }[] = [
       { id: 'notifications', label: 'Уведомления' },
       { id: 'voice', label: 'Голос и видео' },
       { id: 'network', label: 'Сеть и P2P' },
-      { id: 'hotkeys', label: 'Горячие клавиши' },
+      { id: 'hotkeys', label: 'Клавиши' },
       { id: 'appearance', label: 'Внешний вид' },
       { id: 'windows', label: 'Windows' },
       { id: 'updates', label: 'Обновления' },
@@ -36,10 +38,16 @@ const SECTIONS: { group: string; items: { id: string; label: string }[] }[] = [
   },
 ];
 
+// Видно только владельцу Realism Voice; данные всё равно проверяются на сервере (admin_overview)
+const OWNER_GROUP = { group: 'Владелец', items: [{ id: 'admin', label: 'Админ-панель' }] };
+
 export function SettingsView() {
   const section = useUi((s) => s.settingsSection);
   const close = useUi((s) => s.closeSettings);
   const isPresent = useIsPresent();
+  const owner = useAuth((s) => isPlatformOwner(s.profile));
+  const groups = owner ? [OWNER_GROUP, ...SECTIONS] : SECTIONS;
+  const wide = section === 'admin' && owner;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -49,7 +57,7 @@ export function SettingsView() {
     return () => window.removeEventListener('keydown', onKey);
   }, [close]);
 
-  const label = SECTIONS.flatMap((g) => g.items).find((i) => i.id === section)?.label;
+  const label = groups.flatMap((g) => g.items).find((i) => i.id === section)?.label;
 
   return (
     <motion.div
@@ -62,7 +70,7 @@ export function SettingsView() {
     >
       <aside className="flex w-[280px] shrink-0 justify-end overflow-y-auto bg-black/20 py-10 pr-3">
         <nav className="w-52">
-          {SECTIONS.map((g) => (
+          {groups.map((g) => (
             <div key={g.group} className="mb-4">
               <div className="mb-1 px-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">{g.group}</div>
               {g.items.map((i) => (
@@ -91,8 +99,9 @@ export function SettingsView() {
         </nav>
       </aside>
       <div className="min-w-0 flex-1 overflow-y-auto">
-        <div className="max-w-[760px] px-10 py-10">
+        <div className={`${wide ? 'max-w-[1180px]' : 'max-w-[760px]'} px-10 py-10`}>
           <h1 className="mb-6 text-xl font-bold text-white">{label}</h1>
+          {section === 'admin' && owner && <AdminSection />}
           {section === 'account' && <AccountSection />}
           {section === 'profile' && <ProfileSection />}
           {section === 'security' && <SecuritySection />}
